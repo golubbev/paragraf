@@ -1,0 +1,56 @@
+providers:
+  groq:
+    base_url: https://api.groq.com/openai/v1
+    key_env: GROQ_API_KEY
+    priority: 10
+    complex_priority: 45
+    enabled: true
+    approved_for_deployment: true
+    free_verified_at: 2026-12-09
+    requests_per_day: 900
+    requests_per_minute: 24
+    tokens_per_minute: 7500
+    tokens_per_day: 180000
+    models:
+      text: &groq_text {id: 'openai/gpt-oss-20b', context: 24000, output: 1300, free: true}
+      json: {id: 'openai/gpt-oss-20b', context: 24000, output: 2500, free: true, version: '2'}
+  cerebras:
+    base_url: https://api.cerebras.ai/v1
+    key_env: CEREBRAS_API_KEY
+    priority: 20
+    enabled: false
+    approved_for_deployment: false
+    models: {}
+  gemini:
+    base_url: https://generativelanguage.googleapis.com/v1beta
+    key_env: GEMINI_API_KEY
+    priority: 30
+    enabled: true
+    approved_for_deployment: true
+    free_verified_at: 2026-12-10
+    requests_per_day: 100
+    requests_per_minute: 5
+    models:
+      text: &gemini_text {id: 'gemini-3.5-flash-lite', context: 24000, output: 1600, free: true}
+      json: *gemini_text
+  cloudflare:
+    base_url: https://api.cloudflare.com/client/v4
+    key_env: CLOUDFLARE_API_TOKEN
+    priority: 40
+    enabled: true
+    approved_for_deployment: true
+    free_verified_at: 2026-12-09
+    timeout: 22
+    requests_per_day: 80
+    models:
+      text: &workers_full {id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', context: 24000, output: 1600, free: true}
+      json: {id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', context: 24000, output: 2200, free: true, version: '2'}
+      light_text: &workers_light {id: '@cf/meta/llama-3.1-8b-instruct-fp8-fast', context: 24000, output: 600, free: true}
+      light_json: *workers_light
+  openrouter:
+    base_url: https://openrouter.ai/api/v1
+    key_env: OPENROUTER_API_KEY
+    priority: 50
+    enabled: false
+    approved_for_deployment: false
+    models: {}

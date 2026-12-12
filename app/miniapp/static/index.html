@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru" data-mode="telegram">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="dark">
+    <title>ПараГраф · Администрирование</title>
+    <link rel="stylesheet" href="./app.css">
+    <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script defer src="./app.js"></script>
+</head>
+<body>
+    <main class="shell">
+        <header class="top">
+            <div class="brand">
+                <strong>ПараГраф</strong>
+                <span>ВГУЮ (РПА Минюста России)</span>
+            </div>
+            <button type="button" class="refresh" id="refresh" hidden>Обновить</button>
+        </header>
+
+        <p id="status" class="surface state" role="status">Проверяем вход в Telegram…</p>
+        <noscript><p class="surface state">Включите JavaScript и откройте Mini App заново.</p></noscript>
+
+        <div id="dashboard" hidden>
+            <section class="surface overview" aria-labelledby="overview-title">
+                <div class="overview-heading">
+                    <div>
+                        <p id="preview" class="preview" hidden>Демонстрационные данные</p>
+                        <h1 id="overview-title">Обзор бота</h1>
+                    </div>
+                    <span class="beta" id="beta"></span>
+                </div>
+                <dl class="stats">
+                    <div><dt>Пользователи</dt><dd id="users"></dd></div>
+                    <div><dt>Чаты с ботом</dt><dd id="chats"></dd></div>
+                    <div><dt>Без группы</dt><dd id="unassigned"></dd></div>
+                </dl>
+                <p class="updated" id="updated"></p>
+            </section>
+            <button type="button" class="open-bot" id="open-functions">Функции бота <span aria-hidden="true">›</span></button>
+
+            <div class="sections">
+                <section class="surface details" aria-labelledby="groups-title">
+                    <div class="section-heading">
+                        <h2 id="groups-title">Учебные группы</h2>
+                        <span id="group-count"></span>
+                    </div>
+                    <ul id="groups" class="items"></ul>
+                    <p id="empty-groups" class="muted" hidden>Пока никто не выбрал учебную группу.</p>
+                </section>
+
+                <section class="surface details" aria-labelledby="cdz-title">
+                    <div class="section-heading">
+                        <h2 id="cdz-title">Ответы к ЦДЗ</h2>
+                    </div>
+                    <ul id="providers" class="items"></ul>
+                    <a class="open-bot" id="cdz-link" hidden>Открыть в боте <span aria-hidden="true">↗</span></a>
+                </section>
+            </div>
+        </div>
+        <section id="function-panel" class="surface details workflow" hidden aria-label="Функции бота">
+            <div class="workflow-nav">
+                <button type="button" id="panel-overview" class="refresh">‹ Обзор</button>
+                <button type="button" id="panel-home" class="refresh">Меню</button>
+            </div>
+            <h1 id="panel-title"></h1>
+            <div id="panel-card" class="workflow-card" hidden></div>
+            <p class="workflow-text" id="panel-text"></p>
+            <p id="panel-status" class="muted" role="status" hidden></p>
+            <div id="panel-buttons" class="workflow-buttons"></div>
+            <form id="panel-form" hidden>
+                <label for="panel-input">Сообщение боту</label>
+                <textarea id="panel-input" rows="3" maxlength="4000" required></textarea>
+                <button type="submit" class="open-bot">Отправить</button>
+            </form>
+            <button type="button" id="panel-handoff" class="refresh" hidden>Продолжить в Telegram ↗</button>
+        </section>
+    </main>
+</body>
+</html>
