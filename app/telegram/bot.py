@@ -44,20 +44,63 @@ from app.telegram.urgent import duration_seconds, local_timestamp
 logger = logging.getLogger(__name__)
 EIOS_URL = "https://study.rpa-mu.ru/"
 NEWS_LINK = ("📰 Новости ПараГрафа", "https://t.me/glbbv")
-NOTICES = {"morning": "Утро", "evening": "Вечер", "homework": "Сроки ДЗ", "after": "После пары",
-           "schedule": "Замены", "weekly": "Итоги недели", "focus": "Фокус-таймер"}
-SLOW_ACTIONS = {"admin_refresh", "admin_backup", "file_summary", "file_cards", "file_quiz", "file_save",
-                "admin_drive_check", "admin_gemini_check", "widget_pair", "widget_status", "widget_disconnect_yes", "admin_widget_check",
-                "elder_chat_scan", "elder_chat_import"}
-SLOW_INPUT = DEFERRED_AI_MODES | CDZ_INPUT_MODES | {"group_find", "eios_import", "media", "hw_add", "ticket_answer", "admin_exams", "admin_upload",
-                                 "material_add", "group_material", "study_file"}
-REPLACE_VIEW_ACTIONS = {"dayformat", "schedule_format", "hw_disc", "grade_skip", "material_delete_confirm",
-                        "elder_stat_delete_yes", "elder_stat_restore", "elder_stat_remove",
-                        "elder_stat_set", "file_part", "file_original", "quiz_answer", "quiz_next", "ticket_next",
-                        "card_answer", "rate"}
+NOTICES = {
+    "morning": "Утро",
+    "evening": "Вечер",
+    "homework": "Сроки ДЗ",
+    "after": "После пары",
+    "schedule": "Замены",
+    "weekly": "Итоги недели",
+    "focus": "Фокус-таймер",
+}
+SLOW_ACTIONS = {
+    "admin_refresh", "admin_backup", "file_summary", "file_cards", "file_quiz", "file_save",
+    "admin_drive_check", "admin_gemini_check", "widget_pair", "widget_status",
+    "widget_disconnect_yes", "admin_widget_check", "elder_chat_scan", "elder_chat_import",
+}
+SLOW_INPUT = DEFERRED_AI_MODES | CDZ_INPUT_MODES | {
+    "group_find", "eios_import", "media", "hw_add", "ticket_answer", "admin_exams",
+    "admin_upload", "material_add", "group_material", "study_file",
+}
+SLOW_PROGRESS = {
+    "group_find": "Загружаю расписание из архива ВГУЮ (РПА Минюста России)…",
+    "eios_import": "Добавляю задания из календаря…",
+    "study_file": "Извлекаю текст из файла…",
+    "file_cards": "Готовлю карточки…",
+    "file_quiz": "Составляю тест…",
+    "file_summary": "Готовлю конспект…",
+    "widget_pair": "Готовлю расписание для iPhone…",
+    "widget_status": "Проверяю подключение iPhone…",
+    "widget_disconnect_yes": "Отключаю виджет…",
+    "elder_chat_scan": "Проверяю участников чата…",
+    "elder_chat_import": "Заполняю список группы…",
+    "grade_collect": "Распознаю фото ведомости…",
+}
+SLOW_ERROR_BACK = {
+    "group_find": "home",
+    "eios_import": "eios",
+    "study_file": "home",
+    "file_summary": "file_menu",
+    "file_cards": "file_menu",
+    "file_quiz": "file_menu",
+    "file_save": "file_menu",
+    "widget_pair": "widget",
+    "widget_status": "widget",
+    "widget_disconnect_yes": "widget",
+    "elder_chat_scan": "elder_chat_roster",
+    "elder_chat_import": "elder_chat_roster",
+    "grade_collect": "grade_home",
+}
+REPLACE_VIEW_ACTIONS = {
+    "dayformat", "schedule_format", "hw_disc", "grade_skip", "material_delete_confirm",
+    "elder_stat_delete_yes", "elder_stat_restore", "elder_stat_remove", "elder_stat_set",
+    "file_part", "file_original", "quiz_answer", "quiz_next", "ticket_next", "card_answer", "rate",
+}
 NAV_VERSION = 4
-STAGE3 = {"exam", "ticket", "ticket_add", "ticket_next", "ticket_answer", "exam_plan", "leader",
-          "group_material", "group_event"}
+STAGE3 = {
+    "exam", "ticket", "ticket_add", "ticket_next", "ticket_answer", "exam_plan", "leader",
+    "group_material", "group_event",
+}
 
 
 class TelegramApp:
@@ -811,15 +854,7 @@ class TelegramApp:
                     if previous_scope[:2] != scope[:2]:
                         fallback = "home"
                 if action == "nav_back":
-                    if not await self.panel.back(uid, state, lambda target: self.dispatch(user, state, target)):
-                        try:
-                            result = await self.dispatch(user, state, fallback)
-                        except ValueError:
-                            result = None
-                        if not result:
-                            state.pop("mode", None)
-                            result = await self.home(user, state)
-                        await self.panel.show(uid, result, state, remember=False, target=fallback)
+                    await self._navigate_back(uid, user, state, fallback)
                     return
                 if action == "retry":
                     await self.retry(user, state)
@@ -841,6 +876,18 @@ class TelegramApp:
                     for extra in state.get("extras", ()):
                         await self.panel.remove(uid, extra)
                     await self.bot.send_message(uid, result.text)
+
+    async def _navigate_back(self, uid, user, state, fallback):
+        if await self.panel.back(uid, state, lambda target: self.dispatch(user, state, target)):
+            return
+        try:
+            screen = await self.dispatch(user, state, fallback)
+        except ValueError:
+            screen = None
+        if not screen:
+            state.pop("mode", None)
+            screen = await self.home(user, state)
+        await self.panel.show(uid, screen, state, remember=False, target=fallback)
 
     async def notice(self, query, user, state):
         if query.data.endswith(":grades"):
@@ -1857,15 +1904,9 @@ class TelegramApp:
     async def _run_slow(self, user, state, operation, label, message=None):
         uid = user["id"]
         try:
-            progress = "Запрашиваю ответы к ЦДЗ…" if label in CDZ_INPUT_MODES else {
-                        "group_find": "Загружаю расписание из архива ВГУЮ (РПА Минюста России)…",
-                        "eios_import": "Добавляю задания из календаря…", "study_file": "Извлекаю текст из файла…",
-                        "file_cards": "Готовлю карточки…", "file_quiz": "Составляю тест…",
-                        "file_summary": "Готовлю конспект…", "widget_pair": "Готовлю расписание для iPhone…",
-                        "widget_status": "Проверяю подключение iPhone…",
-                        "widget_disconnect_yes": "Отключаю виджет…", "elder_chat_scan": "Проверяю участников чата…",
-                        "elder_chat_import": "Заполняю список группы…",
-                        "grade_collect": "Распознаю фото ведомости…"}.get(label, "Думаю…")
+            progress = SLOW_PROGRESS.get(label, "Думаю…")
+            if label in CDZ_INPUT_MODES:
+                progress = "Запрашиваю ответы к ЦДЗ…"
             await self.panel.show(uid, Screen(progress, [[("Отменить", "cancel")]], art="loading"), state, nav=False)
         except BaseException:
             operation.close()
@@ -1884,13 +1925,12 @@ class TelegramApp:
                 result = Screen("Действие отменено.", input_accepted=False)
         except Exception as error:
             self.log(error)
-            back = "admin_cdz" if label in CDZ_INPUT_MODES else "admin" if label in ADMIN_ACTIONS else {
-                "group_find": "home", "eios_import": "eios", "study_file": "home",
-                "file_summary": "file_menu", "file_cards": "file_menu", "file_quiz": "file_menu", "file_save": "file_menu",
-                "widget_pair": "widget", "widget_status": "widget", "widget_disconnect_yes": "widget",
-                "elder_chat_scan": "elder_chat_roster", "elder_chat_import": "elder_chat_roster",
-                "grade_collect": "grade_home",
-            }.get(label, "study")
+            if label in CDZ_INPUT_MODES:
+                back = "admin_cdz"
+            elif label in ADMIN_ACTIONS:
+                back = "admin"
+            else:
+                back = SLOW_ERROR_BACK.get(label, "study")
             result = error_screen(error, back)
             result.input_accepted = False
             if back == "file_menu" and isinstance(error, ProviderError):

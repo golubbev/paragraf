@@ -247,4 +247,3 @@ async def admins_with_stats(db):
         "by_group": by_group,
         "total_chats": total_chats["n"],
     }
-

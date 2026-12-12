@@ -96,8 +96,9 @@ class IOSWidget:
         devices = await self.db.rows("SELECT device_id FROM ios_widget_devices")
         totals = dict.fromkeys(DEVICE_STATES, 0)
         for offset in range(0, max(1, len(devices)), 100):
+            device_ids = [row["device_id"] for row in devices[offset:offset + 100]]
             try:
-                counts = await self.device_counts([row["device_id"] for row in devices[offset:offset+100]])
+                counts = await self.device_counts(device_ids)
             except ValueError:
                 return len(devices), None
             for key in totals:
@@ -107,8 +108,11 @@ class IOSWidget:
     async def device_counts(self, devices):
         result = await self.request("status", devices=devices)
         counts = result.get("counts")
-        if (not isinstance(counts, dict) or any(type(counts.get(key)) is not int or counts[key] < 0 for key in DEVICE_STATES)
-                or sum(counts[key] for key in DEVICE_STATES) != len(devices)):
+        if (
+            not isinstance(counts, dict)
+            or any(type(counts.get(state)) is not int or counts[state] < 0 for state in DEVICE_STATES)
+            or sum(counts[state] for state in DEVICE_STATES) != len(devices)
+        ):
             raise ValueError("Сервис виджетов не вернул статус устройства.")
         return counts
 
