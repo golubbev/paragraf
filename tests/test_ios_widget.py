@@ -1,16 +1,24 @@
+from contextlib import closing
 from datetime import datetime
 from io import BytesIO
 import json
+import sqlite3
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from zoneinfo import ZoneInfo
 
+from alembic import command
+from alembic.config import Config
 import httpx
 import pytest
 from PIL import Image
 
 from app.core import beta, groups
+from app.core.db import migrate
 from app.core.ios_widget import IOSWidget, scriptable_package, snapshot_input
-from app.core.settings import Settings
+from app.core.settings import ROOT, Settings
 from app.render.ios_widget import LAYOUT_MARKER, SIZES, render_sizes
+from app.telegram.android_widget import user_screen as android_screen
 
 
 URL = "https://script.google.com/macros/s/AKfycbx_fixture_testing_only/exec"
@@ -93,7 +101,42 @@ async def test_widget_pair_and_revoke_with_google_redirect(database):
         assert await widget.device_status(41, group_id) == "expired"
         assert seen[-1]["devices"] == [device]
         assert await widget.device_status(42, group_id) == "missing"
+        app = SimpleNamespace(
+            db=db, jobs=SimpleNamespace(ios_widget=widget), bot=AsyncMock(),
+            settings=SimpleNamespace(bot_username="ExampleScheduleBot"),
+        )
+        user = {"id": 41, "group_id": group_id}
+        await android_screen(app, user, "widget_android_file")
+        uploaded = app.bot.send_document.await_args.args[1]
+        assert uploaded.filename == "ParaGraph Android.js"
+        android_device = (await widget.device(41, "android"))["device_id"]
+        assert android_device != device and seen[-1]["device"] == android_device
+        assert f"{URL}#{android_device}." in uploaded.data.decode()
+        assert await widget.device_status(41, group_id, platform="android") == "expired"
+        assert seen[-1]["devices"] == [android_device]
+        await widget.disconnect(41, platform="android")
+        assert seen[-1]["devices"] == [android_device]
+        assert (await widget.device(41))["device_id"] == device
+
+        second = await widget.pair(41, group_id, platform="android")
+        second_device = second.split("#")[1].split(".")[0]
         await db.write("INSERT INTO user_bans VALUES(41,1)")
         await widget.sync()
-        assert seen[-1]["op"] == "revoke" and seen[-1]["devices"] == [device]
-        assert not await db.one("SELECT 1 FROM ios_widget_devices")
+        assert seen[-1]["op"] == "revoke" and set(seen[-1]["devices"]) == {device, second_device}
+        assert not await db.one("SELECT 1 FROM widget_devices")
+
+
+def test_widget_migration_preserves_existing_iphone_binding(tmp_path):
+    settings = Settings(_env_file=None, data_dir=tmp_path)
+    config = Config(str(ROOT / "alembic.ini"))
+    config.attributes["database_url"] = settings.sqlite_url()
+    command.upgrade(config, "0020")
+    device = "a" * 32
+    with closing(sqlite3.connect(settings.db_path)) as connection, connection:
+        connection.execute("INSERT INTO ios_widget_devices VALUES (41, 5, ?, 123)", (device,))
+    migrate(settings)
+    with closing(sqlite3.connect(settings.db_path)) as connection, connection:
+        result = connection.execute(
+            "SELECT user_id, platform, group_id, device_id, created_at FROM widget_devices"
+        ).fetchall()
+    assert result == [(41, "ios", 5, device, 123)]

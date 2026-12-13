@@ -93,7 +93,7 @@ class IOSWidget:
 
     async def diagnostics(self):
         await self.request("ping")
-        devices = await self.db.rows("SELECT device_id FROM ios_widget_devices")
+        devices = await self.db.rows("SELECT device_id FROM widget_devices")
         totals = dict.fromkeys(DEVICE_STATES, 0)
         for offset in range(0, max(1, len(devices)), 100):
             device_ids = [row["device_id"] for row in devices[offset:offset + 100]]
@@ -116,9 +116,15 @@ class IOSWidget:
             raise ValueError("Сервис виджетов не вернул статус устройства.")
         return counts
 
-    async def device_status(self, uid, group_id):
-        record = await self.db.one("SELECT device_id FROM ios_widget_devices WHERE user_id=? AND group_id=?", (uid, group_id))
-        if not record:
+    async def device(self, user_id, platform="ios"):
+        return await self.db.one(
+            "SELECT device_id,group_id FROM widget_devices WHERE user_id=? AND platform=?",
+            (user_id, platform),
+        )
+
+    async def device_status(self, uid, group_id, *, platform="ios"):
+        record = await self.device(uid, platform)
+        if not record or record["group_id"] != group_id:
             return "missing"
         counts = await self.device_counts([record["device_id"]])
         return next(key for key in DEVICE_STATES if counts[key])
@@ -136,10 +142,11 @@ class IOSWidget:
             await self.request("ping", url=accepted_url, secret=secret)
             if self.enabled and (url, secret) != (self.settings.ios_widget_url,
                                                 self.settings.ios_widget_secret.get_secret_value()):
-                devices = await self.db.rows("SELECT device_id FROM ios_widget_devices")
+                devices = await self.db.rows("SELECT device_id FROM widget_devices")
                 for start in range(0, len(devices), 100):
-                    await self.request("revoke", devices=[row["device_id"] for row in devices[start:start+100]])
-                await self.db.write("DELETE FROM ios_widget_devices")
+                    device_ids = [row["device_id"] for row in devices[start:start + 100]]
+                    await self.request("revoke", devices=device_ids)
+                await self.db.write("DELETE FROM widget_devices")
             self.settings.save_ios_widget(url, secret)
             self.sent.clear()
 
@@ -166,7 +173,7 @@ class IOSWidget:
             })
             self.sent[group_id] = signature, stamp
 
-    async def pair(self, user_id, group_id):
+    async def pair(self, user_id, group_id, *, platform="ios"):
         if not self.enabled or group_id is None:
             raise ValueError("Подключите сервис виджетов и выберите учебную группу.")
         async with self.connection_lock:
@@ -175,23 +182,25 @@ class IOSWidget:
                                      (user_id, group_id, *audience)):
                 raise ValueError("Доступ к расписанию этой группы закрыт.")
             await self.publish(group_id)
-            previous = await self.db.one("SELECT device_id FROM ios_widget_devices WHERE user_id=?", (user_id,))
+            previous = await self.device(user_id, platform)
             device = previous["device_id"] if previous else token_hex(16)
             setup = token_hex(32)
             stamp = utc_now()
             await self.request("bind", device=device, group=self.group_ref(group_id),
                                digest=sha256(setup.encode()).hexdigest(), expires=stamp + PAIR_TTL)
-            await self.db.write("INSERT INTO ios_widget_devices VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET "
-                                "group_id=excluded.group_id,created_at=excluded.created_at",
-                                (user_id, group_id, device, stamp))
+            await self.db.write(
+                "INSERT INTO widget_devices (user_id,platform,group_id,device_id,created_at) VALUES(?,?,?,?,?) "
+                "ON CONFLICT(user_id,platform) DO UPDATE SET group_id=excluded.group_id,created_at=excluded.created_at",
+                (user_id, platform, group_id, device, stamp),
+            )
             return f"{self.settings.ios_widget_url}#{device}.{setup}"
 
-    async def disconnect(self, user_id):
+    async def disconnect(self, user_id, *, platform="ios"):
         async with self.connection_lock:
-            record = await self.db.one("SELECT device_id FROM ios_widget_devices WHERE user_id=?", (user_id,))
+            record = await self.device(user_id, platform)
             if record:
                 await self.request("revoke", devices=[record["device_id"]])
-                await self.db.write("DELETE FROM ios_widget_devices WHERE user_id=?", (user_id,))
+                await self.db.write("DELETE FROM widget_devices WHERE device_id=?", (record["device_id"],))
 
     async def sync(self):
         if not self.enabled:
@@ -199,7 +208,7 @@ class IOSWidget:
         async with self.connection_lock:
             audience = (await beta.enabled(self.db), encode(sorted(self.settings.allowed_users)))
             invalid = await self.db.rows(
-                "SELECT d.user_id,d.device_id FROM ios_widget_devices d WHERE NOT EXISTS "
+                "SELECT d.device_id FROM widget_devices d WHERE NOT EXISTS "
                 f"(SELECT 1 FROM users u WHERE u.id=d.user_id AND u.group_id=d.group_id AND {beta.AUDIENCE}) LIMIT 100",
                 audience)
             if invalid:
@@ -207,14 +216,14 @@ class IOSWidget:
                     await self.request("revoke", devices=[row["device_id"] for row in invalid])
                 except ValueError:
                     # Preserve the records and retry revocation before publishing any more snapshots.
-                    logger.warning("iOS widget credential revocation deferred")
+                    logger.warning("Widget credential revocation deferred")
                     return
                 async with self.db.transaction() as conn:
-                    await conn.exec_driver_sql("DELETE FROM ios_widget_devices WHERE user_id=?",
-                                               [(row["user_id"],) for row in invalid])
-            groups = await self.db.rows("SELECT DISTINCT group_id FROM ios_widget_devices")
+                    await conn.exec_driver_sql("DELETE FROM widget_devices WHERE device_id=?",
+                                               [(row["device_id"],) for row in invalid])
+            groups = await self.db.rows("SELECT DISTINCT group_id FROM widget_devices")
             for row in groups:
                 try:
                     await self.publish(row["group_id"])
                 except (OSError, ValueError):
-                    logger.warning("iOS widget snapshot refresh failed")
+                    logger.warning("Widget snapshot refresh failed")

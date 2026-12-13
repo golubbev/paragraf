@@ -82,7 +82,7 @@ class Admin:
                           ("Пригласить студента", "admin_invite_open"), ("Приглашения", "admin_invites"),
                           ("Пользователи", "admin_user_find"),
                           ("Провайдеры ИИ", "admin_providers"), ("Google Drive", "admin_drive"),
-                          ("Виджеты iPhone", "admin_widget"),
+                          ("Виджеты iPhone и Android", "admin_widget"),
                           ("Тестовая вкладка", "admin_test"), ("Ответы к ЦДЗ", "admin_cdz"),
                           ("Резервная копия", "admin_backup"), ("Отзывы", "admin_feedback")]),
                           web_app_url=self.settings.mini_app_url)

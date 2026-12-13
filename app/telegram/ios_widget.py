@@ -21,7 +21,7 @@ async def user_screen(app, user, action):
         return Screen("Виджет iPhone\nОжидает подключения сервиса администратором.",
                       back="settings", plain_text=True)
     if action == "widget":
-        connected = await app.db.one("SELECT 1 FROM ios_widget_devices WHERE user_id=?", (uid,))
+        connected = await service.device(uid)
         buttons = [[("2. Скачать обновление ParaGraph" if connected else "2. Получить файл ParaGraph", "widget_file")],
                    [("3. " + ("Переподключить виджет" if connected else "Подключить виджет"), "widget_pair")],
                    [("4. Добавить на экран", "widget_placement")]]
@@ -40,7 +40,7 @@ async def user_screen(app, user, action):
     if action == "widget_file":
         await app.bot.send_document(uid, BufferedInputFile(scriptable_package(app.settings.bot_username),
                                                             filename="ParaGraph.scriptable"))
-        connected = await app.db.one("SELECT 1 FROM ios_widget_devices WHERE user_id=?", (uid,))
+        connected = await service.device(uid)
         note = ("Замените предыдущий скрипт при импорте и запустите обновлённый ParaGraph в Scriptable. "
                 "Если приложение сохранило его копией, выберите обновлённый скрипт в настройках виджета. "
                 "Запрашивайте новую ссылку, если скрипт попросит подключение." if connected else
@@ -96,7 +96,7 @@ async def admin_screen(admin, user, state, action):
                       back="admin_widget", plain_text=True)
     if action == "admin_widget_check" and service and service.enabled:
         count, totals = await service.diagnostics()
-        lines = ["Диагностика виджетов iPhone", f"Сервис Google отвечает · записей подключения: {count}"]
+        lines = ["Диагностика виджетов", f"Сервис Google отвечает · записей подключения: {count}"]
         if totals is None:
             lines.append("Версия Google Apps Script пока не выдаёт состояния устройств.")
         else:
@@ -109,7 +109,7 @@ async def admin_screen(admin, user, state, action):
                [("Настроить подключение", "admin_widget_connect")]]
     if enabled:
         buttons.append([("Проверить подключение", "admin_widget_check")])
-    return Screen("Виджеты iPhone\n" + ("Сервис подключён." if enabled else "Ожидает подключения Google Apps Script."),
+    return Screen("Виджеты iPhone и Android\n" + ("Сервис подключён." if enabled else "Ожидает подключения Google Apps Script."),
                   buttons, back="admin", plain_text=True)
 
 
@@ -130,5 +130,5 @@ async def admin_connect(admin, user, state, message):
     except ValueError as error:
         state["mode"] = "admin_widget_connect"
         return Screen(str(error).splitlines()[0], back="admin_widget", plain_text=True, input_accepted=False)
-    return Screen("Google Apps Script подключён. «Виджет iPhone» появился в настройках бота.", back="admin_widget",
+    return Screen("Google Apps Script подключён. Виджеты iPhone и Android доступны в настройках бота.", back="admin_widget",
                   plain_text=True)

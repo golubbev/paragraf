@@ -91,7 +91,7 @@ def restore(settings: Settings, source: Path) -> None:
         if not version_table:
             raise ValueError("Файл не является резервной копией бота.")
         version = conn.execute("SELECT version_num FROM alembic_version").fetchone()
-        if version not in {(f"{i:04}",) for i in range(1, 19)}:
+        if version not in {(f"{i:04}",) for i in range(1, 22)}:
             raise ValueError("Для этой версии копии требуется совместимая версия проекта.")
     if settings.db_path.exists():
         backup(settings)

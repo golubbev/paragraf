@@ -8,7 +8,7 @@ Telegram-бот для студентов и старост Казанского
 
 | Роль | Возможности |
 | --- | --- |
-| Студент | Расписание текстом или карточкой, поиск пары по предмету и преподавателю, задания и материалы своей группы, личные оценки, учебный помощник, виджет iPhone |
+| Студент | Расписание текстом или карточкой, поиск пары по предмету и преподавателю, задания и материалы своей группы, личные оценки, учебный помощник, виджеты iPhone и Android |
 | Староста и заместители | Публикация заданий и материалов, ведомость посещаемости, объявления в чат группы. Староста может назначить до двух заместителей |
 | Администратор | Группы, расписание, доступ и блокировки, бета-тест, рассылка в личку, тестовые отправки, настройки ИИ, Google Drive, виджеты и Mini App |
 
@@ -41,14 +41,14 @@ Telegram-бот для студентов и старост Казанского
 | [app/schedule](app/schedule) и [app/render](app/render) | Импорт и поиск пар, текст расписания, карточки и сезонное оформление |
 | [app/ai](app/ai) и [app/study](app/study) | Маршрутизация ИИ, работа с учебными файлами, оценки, ЦДЗ и выгрузка ведомости |
 | [app/core](app/core) и [migrations](migrations) | Настройки, SQLite, миграции, фоновые задачи и хранилища |
-| [app/miniapp](app/miniapp) и [integrations/ios_widget](integrations/ios_widget) | Mini App администратора и виджет для Scriptable |
+| [app/miniapp](app/miniapp) и [integrations/ios_widget](integrations/ios_widget), [integrations/android_widget](integrations/android_widget) | Mini App администратора и виджеты расписания |
 | [assets](assets) и [tests](tests) | Графика, шрифты, пустой шаблон ведомости и тесты |
 
 ## Проверки
 
 ```powershell
 .\.venv\Scripts\python.exe -B -X utf8 -m pytest -q
-node --test tests/ios_widget_client.test.cjs tests/ios_widget_relay.test.cjs
+node --test tests/ios_widget_client.test.cjs tests/ios_widget_relay.test.cjs tests/android_widget_client.test.cjs
 ```
 
 Для тестов виджета нужен Node.js. Для просмотра Mini App с демонстрационными данными запустите `.\.venv\Scripts\python.exe -X utf8 -m app.miniapp` и откройте `http://127.0.0.1:8766/admin-app/`.

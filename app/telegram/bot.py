@@ -28,6 +28,7 @@ from app.schedule.present import format_lesson, short_name, timetable_row
 from app.study.files import Fragment
 from app.study.service import delete_user, export_user, save_material
 from app.telegram.admin import ADMIN_ACTIONS, CDZ_INPUT_MODES, Admin
+from app.telegram.android_widget import user_screen as android_widget_screen
 from app.telegram import grades as grade_ui
 from app.telegram import group_roster
 from app.telegram import schedule_search
@@ -56,7 +57,9 @@ NOTICES = {
 SLOW_ACTIONS = {
     "admin_refresh", "admin_backup", "file_summary", "file_cards", "file_quiz", "file_save",
     "admin_drive_check", "admin_gemini_check", "widget_pair", "widget_status",
-    "widget_disconnect_yes", "admin_widget_check", "elder_chat_scan", "elder_chat_import",
+    "widget_disconnect_yes", "widget_android_file", "widget_android_link",
+    "widget_android_status", "widget_android_disconnect_yes", "admin_widget_check",
+    "elder_chat_scan", "elder_chat_import",
 }
 SLOW_INPUT = DEFERRED_AI_MODES | CDZ_INPUT_MODES | {
     "group_find", "eios_import", "media", "hw_add", "ticket_answer", "admin_exams",
@@ -72,6 +75,10 @@ SLOW_PROGRESS = {
     "widget_pair": "Готовлю расписание для iPhone…",
     "widget_status": "Проверяю подключение iPhone…",
     "widget_disconnect_yes": "Отключаю виджет…",
+    "widget_android_file": "Готовлю файл для Android…",
+    "widget_android_link": "Готовлю ссылку для Android…",
+    "widget_android_status": "Проверяю подключение Android…",
+    "widget_android_disconnect_yes": "Отключаю виджет Android…",
     "elder_chat_scan": "Проверяю участников чата…",
     "elder_chat_import": "Заполняю список группы…",
     "grade_collect": "Распознаю фото ведомости…",
@@ -87,6 +94,10 @@ SLOW_ERROR_BACK = {
     "widget_pair": "widget",
     "widget_status": "widget",
     "widget_disconnect_yes": "widget",
+    "widget_android_file": "widget_android",
+    "widget_android_link": "widget_android",
+    "widget_android_status": "widget_android",
+    "widget_android_disconnect_yes": "widget_android",
     "elder_chat_scan": "elder_chat_roster",
     "elder_chat_import": "elder_chat_roster",
     "grade_collect": "grade_home",
@@ -201,6 +212,8 @@ class TelegramApp:
                 result = await day_screen(self, user, today, force_text=prefs(user).get("day_view") == "text")
             elif code == "ios_widget":
                 result = await ios_widget_screen(self, user, "widget")
+            elif code == "android_widget":
+                result = await android_widget_screen(self, user, "widget_android")
             elif code == "admin_cdz" and uid in self.settings.admins:
                 result = await self.dispatch(user, state, "admin_cdz")
             else:
@@ -948,6 +961,8 @@ class TelegramApp:
             return await self.learning.screen(await self.user(uid), state, "study", "")
         if action in {"home", "help", "help_file", "age_confirm", "age_decline"}:
             return await self.home(user, state)
+        if action == "widget_android" or action.startswith("widget_android_"):
+            return await android_widget_screen(self, user, action)
         if action == "widget" or action.startswith("widget_"):
             return await ios_widget_screen(self, user, action)
         if action == "grades" or action.startswith("grade_"):
@@ -1604,7 +1619,7 @@ class TelegramApp:
                           reopen_target="notifications")
         commands = [[("Настройка рассылок", "notifications")]]
         if self.jobs.ios_widget and self.jobs.ios_widget.enabled:
-            commands.append([("Виджет iPhone", "widget")])
+            commands.append([("Виджет iPhone", "widget"), ("Виджет Android", "widget_android")])
         if not await self.bound_group(uid):
             commands.append([("Поменять группу", "groups")])
         if uid in self.settings.admins:
